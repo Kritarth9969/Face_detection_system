@@ -1,0 +1,9 @@
+# Raspberry Pi (64-bit OS) ke liye. PC ke liye requirements.txt hi use karein.
+# opencv-python-headless: GUI nahi, Pi par kam dependencies
+opencv-python-headless>=4.8
+numpy>=1.24
+onnxruntime>=1.16
+insightface>=0.7.3
+flask>=3.0
+requests>=2.31
+tqdm>=4.66

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+persons_edgeface_xxs.json
+persons_edgeface_xxs.json*
+outputs/*
+!outputs/.gitkeep

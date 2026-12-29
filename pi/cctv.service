@@ -1,0 +1,19 @@
+# Boot par CCTV apne aap chale. Install:
+#   sudo cp pi/cctv.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now cctv
+# User aur paths apne Pi ke hisaab se badlein.
+[Unit]
+Description=Face ID CCTV (Raspberry Pi)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/face_detection_project
+EnvironmentFile=/home/pi/face_detection_project/.env
+ExecStart=/home/pi/face_detection_project/.venv/bin/python -m pi.cctv_main
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
