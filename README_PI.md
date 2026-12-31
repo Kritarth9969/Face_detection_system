@@ -1,59 +1,152 @@
-# Raspberry Pi CCTV (Face ID)
+<div align="center">
 
-Headless face detection + ID, live stream, chehra dikhne par recording, Telegram alert, aur boot par auto-start.
+# 📹 Raspberry Pi CCTV
 
-## Hardware
-- Raspberry Pi 5 (best) ya Pi 4 (4GB+), 64-bit Raspberry Pi OS (Bookworm)
-- Pi Camera Module 3, ya USB webcam, ya RTSP IP camera
-- Official 5V adapter (Pi 5: 5A, Pi 4: 3A), fan wala case
-- 64GB+ SD ya SSD (recording ke liye SSD better)
+### Face ID · Live Stream · Auto Recording · Telegram Alerts
 
-## Quick start
+[![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-4%20%7C%205-C51A4A?logo=raspberrypi&logoColor=white)](#)
+[![OS](https://img.shields.io/badge/OS-64--bit%20Bookworm-A22846)](#)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#)
+[![Mode](https://img.shields.io/badge/Mode-Headless-success)](#)
+
+**Headless face detection + ID, live stream, chehra dikhne par recording, Telegram alert, aur boot par auto-start.**
+
+[Hardware](#-hardware) · [Quick start](#-quick-start) · [Camera](#-camera-options) · [Auto-start](#-auto-start-on-boot) · [Tuning](#-performance-tuning) · [Troubleshooting](#-troubleshooting) · [Security](#-security)
+
+</div>
+
+---
+
+## 🧰 Hardware
+
+| Part | Recommended |
+|---|---|
+| 🧠 **Board** | Raspberry Pi 5 (best) ya Pi 4 (4 GB+) |
+| 💿 **OS** | 64-bit Raspberry Pi OS (**Bookworm**) |
+| 📷 **Camera** | Pi Camera Module 3, **ya** USB webcam, **ya** RTSP IP camera |
+| 🔌 **Power** | Official 5V adapter (Pi 5: **5 A**, Pi 4: **3 A**) |
+| 🌬️ **Cooling** | Fan wala case |
+| 💾 **Storage** | 64 GB+ SD card, **ya** SSD (recording ke liye SSD behtar) |
+
+---
+
+## 🚀 Quick start
+
 ```bash
 cd face_detection_project
 bash pi/setup_pi.sh          # packages, venv, models, .env
 nano .env                    # CCTV_CAMERA, CCTV_PASS, Telegram (optional)
 bash pi/run_cctv.sh          # test run
 ```
-Browser: `http://<pi-ip>:8000` (login: CCTV_USER / CCTV_PASS)
 
-Boot par auto-start:
+🌐 **Browser mein kholein:** `http://<pi-ip>:8000`
+🔑 **Login:** `CCTV_USER` / `CCTV_PASS`
+
+---
+
+## 🎥 Camera options
+
+`.env` mein `CCTV_CAMERA` set karein:
+
+| Value | Matlab |
+|:--|---|
+| `picam` | 🍓 Pi Camera Module |
+| `0` | 🎦 USB webcam |
+| `rtsp://user:pass@ip:554/stream1` | 🏠 IP / CCTV camera |
+
+Command line se bhi de sakte hain:
+```bash
+.venv/bin/python -m pi.cctv_main --camera rtsp://...
+```
+
+---
+
+## ⏰ Auto-start on boot
+
 ```bash
 sudo cp pi/cctv.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now cctv
-journalctl -u cctv -f
+journalctl -u cctv -f        # live logs
 ```
 
-## Camera options (`.env` me `CCTV_CAMERA`)
-| Value | Matlab |
+---
+
+## 🗂️ Project files
+
+| Folder / File | Kaam | Pi par chalta hai? |
+|---|---|:-:|
+| `config.py` | CCTV settings (root) | ✅ |
+| `core/` | detector, recognizer, identity, pipeline, utils | ✅ (PC bhi use karta hai) |
+| `cctv/` | camera, recorder, stream_server, notifier | ✅ |
+| `pi/` | `cctv_main.py`, `setup_pi.sh`, `run_cctv.sh`, `cctv.service` | ✅ |
+| `pc/` | `webcam_detect.py`, `video_detect.py` (display wale) | ❌ |
+| `tools/` | `download_models.py`, `check_setup.py` | ✅ |
+| `requirements-pi.txt` | Pi ki dependencies | ✅ |
+| `.env.example` | secrets ka template | ✅ |
+
+---
+
+## ⚡ Performance tuning
+
+| Problem | Fix |
 |---|---|
-| `picam` | Pi Camera Module |
-| `0` | USB webcam |
-| `rtsp://user:pass@ip:554/stream1` | IP/CCTV camera |
+| 🐢 FPS kam hai | `config.py` mein `CCTV_DETECT_EVERY_N` badhayein (`3` → `5`), ya `CCTV_DET_SIZE` ko `320` karein |
+| 📶 Stream laggy hai | `CAMERA_FPS` ko `10` aur `STREAM_JPEG_QUALITY` ko `60` karein |
 
-Command line se: `.venv/bin/python -m pi.cctv_main --camera rtsp://...`
+---
 
-## Folder ke hisaab se files
-- `config.py` (root): CCTV settings
-- `core/`: detector, recognizer, identity, pipeline, utils (PC aur Pi dono use karte hain)
-- `cctv/`: camera, recorder, stream_server, notifier (sirf Pi CCTV)
-- `pi/`: cctv_main.py, setup_pi.sh, run_cctv.sh, cctv.service
-- `pc/`: webcam_detect.py, video_detect.py (display wale, Pi par nahi chalenge)
-- `tools/`: download_models.py, check_setup.py
-- `requirements-pi.txt`, `.env.example`: Pi ke liye
+## 🛠️ Troubleshooting
 
-## Performance tuning
-- FPS kam ho to `config.py` me `CCTV_DETECT_EVERY_N` badhayein (3 -> 5), ya `CCTV_DET_SIZE` 320 karein.
-- Stream laggy ho to `CAMERA_FPS` 10 aur `STREAM_JPEG_QUALITY` 60 karein.
+<details>
+<summary><b>❌ <code>insightface</code> install fail ho raha hai</b></summary>
 
-## Troubleshooting
-- `insightface` install fail: `pip install cython` chalayein, phir `pip install -r requirements-pi.txt`.
-- `picamera2` not found: venv `--system-site-packages` se bana ho (setup_pi.sh ye karta hai). `sudo apt install python3-picamera2` check karein.
-- RTSP par frame nahi: URL pehle VLC me test karein; special characters URL-encode karein.
-- Pi garam: fan lagayein, `vcgencmd measure_temp` se dekhein.
+```bash
+pip install cython
+pip install -r requirements-pi.txt
+```
+</details>
 
-## Security
-- `CCTV_PASS` zaroor badlein. Router par port forward na karein, bahar se dekhne ke liye Tailscale/WireGuard.
-- SSH password band karke SSH key use karein.
-- `persons_edgeface_xxs.json` aur recordings privacy-sensitive hain.
+<details>
+<summary><b>❌ <code>picamera2</code> not found</b></summary>
+
+Venv `--system-site-packages` ke saath bana hona chahiye (`setup_pi.sh` ye karta hai).
+Check karein:
+```bash
+sudo apt install python3-picamera2
+```
+</details>
+
+<details>
+<summary><b>❌ RTSP par frame nahi aa raha</b></summary>
+
+Pehle URL ko **VLC** mein test karein. Special characters (`@`, `#`, `%` wagaira) ko URL-encode karein.
+</details>
+
+<details>
+<summary><b>🔥 Pi garam ho raha hai</b></summary>
+
+Fan lagayein aur temperature check karein:
+```bash
+vcgencmd measure_temp
+```
+</details>
+
+---
+
+## 🔐 Security
+
+> ⚠️ **Ye privacy-sensitive system hai. Inhe zaroor follow karein.**
+
+- 🔑 `CCTV_PASS` zaroor badlein.
+- 🚫 Router par **port forward na karein**. Bahar se dekhne ke liye **Tailscale** ya **WireGuard** use karein.
+- 🗝️ SSH password band karke **SSH key** use karein.
+- 🗃️ `persons_edgeface_xxs.json` aur recordings privacy-sensitive hain. Inhe share na karein.
+
+---
+
+<div align="center">
+
+**Made for 🏠 safety · Consent ke bina chehre store na karein.**
+
+</div>
