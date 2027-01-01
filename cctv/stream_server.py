@@ -1,7 +1,7 @@
-"""Browser me live CCTV (MJPEG) + snapshot. Basic login ke saath.
+"""Live CCTV in the browser (MJPEG) + snapshot. Protected with basic login.
 
   http://<pi-ip>:8000               live view
-  http://<pi-ip>:8000/snapshot.jpg  ek frame
+  http://<pi-ip>:8000/snapshot.jpg  one frame
 """
 import threading
 import time
@@ -13,7 +13,7 @@ import config
 
 
 class FrameHub:
-    """Main loop ka latest annotated frame yahan rehta hai; stream threads yahin se padhte hain."""
+    """Stores the latest annotated frame for the stream threads to read."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -79,7 +79,7 @@ def create_app(hub):
             return _deny()
         jpg, _ = hub.get()
         if jpg is None:
-            return Response("Frame abhi nahi", 503)
+            return Response("Frame not ready", 503)
         return Response(jpg, mimetype="image/jpeg")
 
     return app
@@ -87,7 +87,7 @@ def create_app(hub):
 
 def start_server(hub):
     if not config.STREAM_NO_AUTH and not config.STREAM_PASS:
-        raise RuntimeError("CCTV_PASS .env me set karein (ya test ke liye CCTV_NO_AUTH=1)")
+        raise RuntimeError("Set CCTV_PASS in .env (or set CCTV_NO_AUTH=1 for testing)")
     app = create_app(hub)
     t = threading.Thread(
         target=lambda: app.run(host=config.STREAM_HOST, port=config.STREAM_PORT,

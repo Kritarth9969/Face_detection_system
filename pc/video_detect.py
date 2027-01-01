@@ -1,18 +1,18 @@
 """Face detection + stable person ID on a recorded video.
-Detection: SCRFD-2.5G (poora frame + overlapping tiles, door ke chehre ke liye) | Recognition: EdgeFace XXS
+Detection: SCRFD-2.5G (full frame + overlapping tiles for distant faces) | Recognition: EdgeFace XXS
 
-Pass 1: detection + tracking. Har track ke acche embeddings collect hote hain.
-Consolidate: saare tracks ko dekh kar unique persons tay hote hain (same frame me dikhne wale
-            do chehre kabhi ek insaan nahi; haath/false positive person nahi bante).
-Pass 2: wahi video, final IDs ke saath draw + CSV. Phir playback (sirf read + show).
+Pass 1: detection + tracking. Good embeddings are collected for each track.
+Consolidate: examine all tracks and determine unique persons (two faces appearing in the same frame
+            can never be one person; hands and false positives are not treated as people).
+Pass 2: render the same video with final IDs and CSV. Then play back the result (read + display).
 
-  python video_detect.py                          # path puchega
+  python video_detect.py                          # prompt for the path
   python video_detect.py --input "test.mp4"
-  python video_detect.py --every 1                # sabse accurate, slow
-  python video_detect.py --tiles 1x1              # tiles band (purana, fast, distant faces miss honge)
-  python video_detect.py --tiles 3x2              # bade frame ke liye zyada tiles
-  python video_detect.py --save                   # annotated video + CSV outputs/ me
-  python video_detect.py --no_save                # IDs sirf is run ke liye
+  python video_detect.py --every 1                # Most accurate, slower
+  python video_detect.py --tiles 1x1              # Disable tiles (legacy, faster, may miss distant faces)
+  python video_detect.py --tiles 3x2              # More tiles for large frames
+  python video_detect.py --save                   # Save annotated video and CSV under outputs/
+  python video_detect.py --no_save                # Keep IDs only for this run
 Press 'q' in the window to quit.
 """
 import argparse
@@ -41,14 +41,14 @@ def parse_grid(text):
     try:
         cols, rows = [int(x) for x in text.lower().split("x")]
     except ValueError:
-        raise argparse.ArgumentTypeError("--tiles format: COLSxROWS, jaise 2x2 ya 1x1")
+        raise argparse.ArgumentTypeError("--tiles format: COLSxROWS, for example 2x2 or 1x1")
     if cols < 1 or rows < 1:
-        raise argparse.ArgumentTypeError("--tiles ki value 1 se badi honi chahiye")
+        raise argparse.ArgumentTypeError("--tiles values must be greater than 0")
     return cols, rows
 
 
 def collect_pass(cap, pipeline, total):
-    """Pass 1. Har frame ke liye (bbox, tid, score) list yaad rakhte hain (drawing ke liye)."""
+    """Pass 1. Remember (bbox, tid, score) for each frame (for later drawing)."""
     frames = []                # [(detected_this_frame, [(bbox, tid, score)])]
     current, last_results = [], None
     idx = 0
@@ -72,7 +72,7 @@ def collect_pass(cap, pipeline, total):
 
 
 def render_pass(cap, frames, final_ids, writer, out_size, full_res, csv_writer):
-    """Pass 2. Final IDs ke saath draw; CSV me sirf detection frames."""
+    """Pass 2. Draw final IDs; write only detection frames to the CSV."""
     idx = 0
     while True:
         ok, frame = cap.read()
@@ -90,7 +90,7 @@ def render_pass(cap, frames, final_ids, writer, out_size, full_res, csv_writer):
 
 
 def play_file(path, fps):
-    """Playback. Timing waitKey se, burst me nahi chalega."""
+    """Playback. Timing is controlled by waitKey, so frames do not burst."""
     cap = cv2.VideoCapture(path)
     period = 1.0 / fps
     next_t = time.perf_counter()
@@ -111,49 +111,49 @@ def play_file(path, fps):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", default=None, help="Video path (nahi diya to puchega)")
+    parser.add_argument("--input", default=None, help="Video path (prompt if omitted)")
     parser.add_argument("--every", type=int, default=config.VIDEO_EVERY_N,
-                        help="Har N frame par detection (1 = sabse accurate)")
+                        help="Run detection every N frames (1 = most accurate)")
     parser.add_argument("--input_size", type=int, default=config.VIDEO_INPUT_SIZE,
                         help="Detector input size: 320, 480, 640, 800")
     parser.add_argument("--tiles", type=parse_grid, default=config.VIDEO_TILE_GRID,
-                        help="Tiled detection grid COLSxROWS (default 2x2; 1x1 = band)")
+                        help="Tiled detection grid COLSxROWS (default 2x2; 1x1 = disabled)")
     parser.add_argument("--det_thresh", type=float, default=config.VIDEO_DET_THRESH)
     parser.add_argument("--threshold", type=float, default=config.MATCH_THRESHOLD,
-                        help="Match threshold (kam = ek insaan ek ID; zyada = strict)")
+                        help="Match threshold (lower = one person per ID; higher = stricter)")
     parser.add_argument("--merge_thresh", type=float, default=config.CLUSTER_MERGE_THRESH,
-                        help="Consolidation: do tracks ko ek insaan maanne ka cosine threshold")
+                        help="Consolidation: cosine threshold for merging two tracks into one person")
     parser.add_argument("--display_width", type=int, default=800, help="Playback width")
-    parser.add_argument("--save", action="store_true", help="Annotated video + CSV outputs/ me")
-    parser.add_argument("--no_save", action="store_true", help="Gallery save na karein")
-    parser.add_argument("--reset_db", action="store_true", help="Gallery khali karke shuru karein")
+    parser.add_argument("--save", action="store_true", help="Save annotated video and CSV under outputs/")
+    parser.add_argument("--no_save", action="store_true", help="Do not save the gallery")
+    parser.add_argument("--reset_db", action="store_true", help="Clear the gallery and start fresh")
     parser.add_argument("--cpu", action="store_true", help="Force CPU")
     args = parser.parse_args()
 
     input_path = args.input or input("Enter the path: ").strip().strip('"').strip("'")
     if not os.path.isfile(input_path):
-        raise FileNotFoundError(f"Video nahi mili: {input_path}")
+        raise FileNotFoundError(f"Video not found: {input_path}")
     base = os.path.splitext(os.path.basename(input_path))[0]
 
     ctx = -1 if args.cpu else config.CTX_ID
     detector = FaceDetector(config.VIDEO_MODEL, args.input_size, args.det_thresh, ctx_id=ctx)
     recognizer = Recognizer(config.RECOGNITION_MODEL, config.RECOG_THREADS)
     registry = make_registry(args.threshold, persist=not args.no_save, reset=args.reset_db)
-    print(f"Gallery: {len(registry.persons)} log pehle se | "
-          f"{'save hoga' if not args.no_save else 'save nahi hoga'}")
+    print(f"Gallery: {len(registry.persons)} people previously | "
+          f"{'will save' if not args.no_save else 'will not save'}")
     pipeline = FaceIDPipeline(detector, recognizer, registry, every=args.every,
                               collect=True, tile_grid=args.tiles)
 
     cap = cv2.VideoCapture(input_path)
     if not cap.isOpened():
-        raise RuntimeError(f"Video nahi khuli: {input_path}")
+        raise RuntimeError(f"Could not open video: {input_path}")
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
     try:
-        print("Pass 1: detection + tracking. Video ki length ke hisaab se time lagega.")
+        print("Pass 1: detection + tracking. Processing time depends on the video length.")
         frames = collect_pass(cap, pipeline, total)
     finally:
         cap.release()
@@ -183,7 +183,7 @@ def main():
         csv_writer.writerow(["frame", "face_id", "x1", "y1", "x2", "y2", "score"])
 
     try:
-        print("Pass 2: final IDs ke saath render.")
+        print("Pass 2: render with final IDs.")
         render_pass(cap, frames, final_ids, writer, out_size, full_res, csv_writer)
     finally:
         cap.release()
@@ -191,7 +191,7 @@ def main():
         if csv_file is not None:
             csv_file.close()
 
-    print("Pass 3: playback. Band karne ke liye window mein 'q' dabao.")
+    print("Pass 3: playback. Press 'q' in the window to stop.")
     play_file(out_video, fps)
     cv2.destroyAllWindows()
 
@@ -201,7 +201,7 @@ def main():
     else:
         os.remove(out_video)
 
-    print(f"Is video me unique persons: {unique}  |  Gallery total: {len(registry.persons)}")
+    print(f"Unique persons in this video: {unique}  |  Gallery total: {len(registry.persons)}")
 
 
 if __name__ == "__main__":

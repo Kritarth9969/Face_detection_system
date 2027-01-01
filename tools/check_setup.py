@@ -1,4 +1,4 @@
-"""Setup check: dependencies, model files, aur har model load ho raha hai ya nahi.
+"""Setup check: dependencies, model files, and whether every model loads.
 
   python -m tools.check_setup
 """
@@ -69,8 +69,8 @@ def main():
     results = [check_imports(), check_models()]
     if all(results):
         results.append(check_load())
-    print("\nSab theek hai. Ab webcam_detect.py ya video_detect.py chalayein."
-          if all(results) else "\nUpar ke FAIL items theek karein.")
+    print("\nEverything is ready. Run webcam_detect.py or video_detect.py."
+          if all(results) else "\nFix the FAIL items above.")
 
 
 if __name__ == "__main__":

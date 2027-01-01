@@ -1,13 +1,13 @@
-"""Thresholds ko apne camera aur logon ke hisaab se set karne ke liye.
+"""Set thresholds for your camera and subjects.
 
-Folder structure (har insaan ke 3 ya zyada alag-alag photos):
+Folder structure (3 or more different photos for each person):
   calib/
     rahul/  1.jpg 2.jpg 3.jpg
     priya/  1.jpg 2.jpg 3.jpg
 
   python -m tools.calibrate --dir calib
 
-Output me Suggested MATCH_THRESHOLD aur NEW_THRESHOLD milenge; config.py me daal dein.
+The output provides suggested MATCH_THRESHOLD and NEW_THRESHOLD values; add them to config.py.
 """
 import argparse
 import itertools
@@ -35,17 +35,17 @@ def embed_people(det, rec, root):
                 continue
             img = cv2.imread(os.path.join(pdir, fn))
             if img is None:
-                print(f"skip (read nahi hua): {name}/{fn}")
+                print(f"skip (could not read): {name}/{fn}")
                 continue
             boxes, kpss = det.detect(img)
             if len(boxes) == 0:
-                print(f"chehra nahi mila: {name}/{fn}")
+                print(f"no face found: {name}/{fn}")
                 continue
             areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
             try:
                 embs.append(rec.embed(img, kpss[int(np.argmax(areas))]))
             except ValueError:
-                print(f"chehra kharab: {name}/{fn}")
+                print(f"invalid face: {name}/{fn}")
         if embs:
             people[name] = embs
     return people
@@ -53,7 +53,7 @@ def embed_people(det, rec, root):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dir", required=True, help="calib folder (har insaan ka sub-folder)")
+    parser.add_argument("--dir", required=True, help="calib folder (with one sub-folder per person)")
     args = parser.parse_args()
 
     det = FaceDetector(config.WEBCAM_MODEL, config.WEBCAM_INPUT_SIZE, 0.5, ctx_id=config.CTX_ID)
@@ -66,7 +66,7 @@ def main():
     diff = [float(np.dot(a, b)) for n1, n2 in itertools.combinations(names, 2)
             for a in people[n1] for b in people[n2]]
     if not same or not diff:
-        print("Kam se kam 2 log chahiye, har log ke 2+ photos ke saath.")
+        print("At least 2 people are required, each with 2+ photos.")
         return
 
     s, d = np.array(same), np.array(diff)
@@ -77,7 +77,7 @@ def main():
     new = round(float(np.percentile(d, 95)) + 0.02, 2)
     print(f"\nSuggested: MATCH_THRESHOLD = {match}   NEW_THRESHOLD = {new}")
     if new >= match:
-        print("Warning: same aur different sims overlap kar rahe hain. Better/zyada photos lein.")
+        print("Warning: same-person and different-person similarities overlap. Use more/better photos.")
 
 
 if __name__ == "__main__":

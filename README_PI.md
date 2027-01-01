@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#)
 [![Mode](https://img.shields.io/badge/Mode-Headless-success)](#)
 
-**Headless face detection + ID, live stream, chehra dikhne par recording, Telegram alert, aur boot par auto-start.**
+**Headless face detection + ID, live stream, recording when a face appears, Telegram alerts, and auto-start on boot.**
 
 [Hardware](#-hardware) · [Quick start](#-quick-start) · [Camera](#-camera-options) · [Auto-start](#-auto-start-on-boot) · [Tuning](#-performance-tuning) · [Troubleshooting](#-troubleshooting) · [Security](#-security)
 
@@ -21,12 +21,12 @@
 
 | Part | Recommended |
 |---|---|
-| 🧠 **Board** | Raspberry Pi 5 (best) ya Pi 4 (4 GB+) |
+| 🧠 **Board** | Raspberry Pi 5 (best) or Pi 4 (4 GB+) |
 | 💿 **OS** | 64-bit Raspberry Pi OS (**Bookworm**) |
-| 📷 **Camera** | Pi Camera Module 3, **ya** USB webcam, **ya** RTSP IP camera |
+| 📷 **Camera** | Pi Camera Module 3, **or** USB webcam, **or** RTSP IP camera |
 | 🔌 **Power** | Official 5V adapter (Pi 5: **5 A**, Pi 4: **3 A**) |
-| 🌬️ **Cooling** | Fan wala case |
-| 💾 **Storage** | 64 GB+ SD card, **ya** SSD (recording ke liye SSD behtar) |
+| 🌬️ **Cooling** | Fan-equipped case |
+| 💾 **Storage** | 64 GB+ SD card, **or** SSD (SSD is better for recordings) |
 
 ---
 
@@ -39,22 +39,22 @@ nano .env                    # CCTV_CAMERA, CCTV_PASS, Telegram (optional)
 bash pi/run_cctv.sh          # test run
 ```
 
-🌐 **Browser mein kholein:** `http://<pi-ip>:8000`
+🌐 **Open in a browser:** `http://<pi-ip>:8000`
 🔑 **Login:** `CCTV_USER` / `CCTV_PASS`
 
 ---
 
 ## 🎥 Camera options
 
-`.env` mein `CCTV_CAMERA` set karein:
+Set `CCTV_CAMERA` in `.env`:
 
-| Value | Matlab |
+| Value | Meaning |
 |:--|---|
 | `picam` | 🍓 Pi Camera Module |
 | `0` | 🎦 USB webcam |
 | `rtsp://user:pass@ip:554/stream1` | 🏠 IP / CCTV camera |
 
-Command line se bhi de sakte hain:
+You can also pass it from the command line:
 ```bash
 .venv/bin/python -m pi.cctv_main --camera rtsp://...
 ```
@@ -74,16 +74,16 @@ journalctl -u cctv -f        # live logs
 
 ## 🗂️ Project files
 
-| Folder / File | Kaam | Pi par chalta hai? |
+| Folder / File | Purpose | Runs on Pi? |
 |---|---|:-:|
 | `config.py` | CCTV settings (root) | ✅ |
-| `core/` | detector, recognizer, identity, pipeline, utils | ✅ (PC bhi use karta hai) |
+| `core/` | detector, recognizer, identity, pipeline, utils | ✅ (also used on PC) |
 | `cctv/` | camera, recorder, stream_server, notifier | ✅ |
 | `pi/` | `cctv_main.py`, `setup_pi.sh`, `run_cctv.sh`, `cctv.service` | ✅ |
-| `pc/` | `webcam_detect.py`, `video_detect.py` (display wale) | ❌ |
+| `pc/` | `webcam_detect.py`, `video_detect.py` (display-enabled) | ❌ |
 | `tools/` | `download_models.py`, `check_setup.py` | ✅ |
-| `requirements-pi.txt` | Pi ki dependencies | ✅ |
-| `.env.example` | secrets ka template | ✅ |
+| `requirements-pi.txt` | Pi dependencies | ✅ |
+| `.env.example` | secrets template | ✅ |
 
 ---
 
@@ -91,15 +91,15 @@ journalctl -u cctv -f        # live logs
 
 | Problem | Fix |
 |---|---|
-| 🐢 FPS kam hai | `config.py` mein `CCTV_DETECT_EVERY_N` badhayein (`3` → `5`), ya `CCTV_DET_SIZE` ko `320` karein |
-| 📶 Stream laggy hai | `CAMERA_FPS` ko `10` aur `STREAM_JPEG_QUALITY` ko `60` karein |
+| 🐢 Low FPS | Increase `CCTV_DETECT_EVERY_N` in `config.py` (`3` → `5`), or set `CCTV_DET_SIZE` to `320` |
+| 📶 Stream is laggy | Set `CAMERA_FPS` to `10` and `STREAM_JPEG_QUALITY` to `60` |
 
 ---
 
 ## 🛠️ Troubleshooting
 
 <details>
-<summary><b>❌ <code>insightface</code> install fail ho raha hai</b></summary>
+<summary><b>❌ <code>insightface</code> installation fails</b></summary>
 
 ```bash
 pip install cython
@@ -110,23 +110,23 @@ pip install -r requirements-pi.txt
 <details>
 <summary><b>❌ <code>picamera2</code> not found</b></summary>
 
-Venv `--system-site-packages` ke saath bana hona chahiye (`setup_pi.sh` ye karta hai).
-Check karein:
+The venv should use `--system-site-packages` (`setup_pi.sh` does this).
+Check:
 ```bash
 sudo apt install python3-picamera2
 ```
 </details>
 
 <details>
-<summary><b>❌ RTSP par frame nahi aa raha</b></summary>
+<summary><b>❌ No frame arrives from RTSP</b></summary>
 
-Pehle URL ko **VLC** mein test karein. Special characters (`@`, `#`, `%` wagaira) ko URL-encode karein.
+Test the URL in **VLC** first. URL-encode special characters (`@`, `#`, `%`, etc.).
 </details>
 
 <details>
-<summary><b>🔥 Pi garam ho raha hai</b></summary>
+<summary><b>🔥 Pi is overheating</b></summary>
 
-Fan lagayein aur temperature check karein:
+Install a fan and check the temperature:
 ```bash
 vcgencmd measure_temp
 ```
@@ -136,17 +136,17 @@ vcgencmd measure_temp
 
 ## 🔐 Security
 
-> ⚠️ **Ye privacy-sensitive system hai. Inhe zaroor follow karein.**
+> ⚠️ **This is a privacy-sensitive system. Follow these safeguards.**
 
-- 🔑 `CCTV_PASS` zaroor badlein.
-- 🚫 Router par **port forward na karein**. Bahar se dekhne ke liye **Tailscale** ya **WireGuard** use karein.
-- 🗝️ SSH password band karke **SSH key** use karein.
-- 🗃️ `persons_edgeface_xxs.json` aur recordings privacy-sensitive hain. Inhe share na karein.
+- 🔑 Change `CCTV_PASS`.
+- 🚫 Do not configure **port forwarding** on the router. Use **Tailscale** or **WireGuard** for remote access.
+- 🗝️ Disable SSH password login and use an **SSH key**.
+- 🗃️ `persons_edgeface_xxs.json` and recordings are privacy-sensitive. Do not share them.
 
 ---
 
 <div align="center">
 
-**Made for 🏠 safety · Consent ke bina chehre store na karein.**
+**Made for 🏠 safety · Do not store faces without consent.**
 
 </div>

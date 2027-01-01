@@ -1,4 +1,4 @@
-"""Telegram alert (optional). .env me TELEGRAM_TOKEN aur TELEGRAM_CHAT_ID set hon tabhi chalega."""
+"""Telegram alerts (optional). Requires TELEGRAM_TOKEN and TELEGRAM_CHAT_ID in .env."""
 import threading
 import time
 
@@ -12,7 +12,7 @@ class Notifier:
     def __init__(self):
         self.enabled = bool(config.TELEGRAM_TOKEN and config.TELEGRAM_CHAT_ID)
         self._last = {}
-        print("Telegram alert: " + ("on" if self.enabled else "off (token/chat id nahi)"))
+        print("Telegram alert: " + ("on" if self.enabled else "off (missing token/chat ID)"))
 
     def alert(self, key, text, frame=None):
         if not self.enabled:
@@ -25,7 +25,7 @@ class Notifier:
         if frame is not None:
             ok, buf = cv2.imencode(".jpg", frame)
             jpg = buf.tobytes() if ok else None
-        # network slow ho to camera loop na ruke, isliye alag thread me bhejte hain
+        # Send on a separate thread so a slow network does not block the camera loop
         threading.Thread(target=self._send, args=(text, jpg), daemon=True).start()
 
     def _send(self, text, jpg):

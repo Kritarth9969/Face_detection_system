@@ -1,9 +1,9 @@
-"""Face quality gate: size, blur, profile (yaw) aur detector score check karta hai.
+"""Face quality gate: checks size, blur, profile (yaw), and detector score.
 
-Bure frame se embedding banega to ID galat hogi, isliye sirf acche frames se
-ID match/enroll hoti hai. Profile (yaw) chehre rejected nahi hote; unka weight kam hota hai,
-taki offline consolidation me seedhe chehre ka embedding zyada asar kare.
-Koi naya model nahi, sirf image ke checks.
+An embedding created from a poor frame can produce the wrong ID, so ID matching/enrollment
+uses only good frames. Profile (yaw) faces are not rejected; they receive lower weight,
+so frontal-face embeddings have more influence during offline consolidation.
+No additional model is used, only image checks.
 """
 import cv2
 import numpy as np
@@ -12,13 +12,13 @@ import config
 
 
 def blur_score(aligned_bgr):
-    """112x112 aligned crop par Laplacian variance. Zyada = sharp."""
+    """Laplacian variance of a 112x112 aligned crop. Higher = sharper."""
     gray = cv2.cvtColor(aligned_bgr, cv2.COLOR_BGR2GRAY)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
 def yaw_ratio(kps):
-    """Nose ka eyes ke beech se offset / eye distance. 0 = seedha chehra."""
+    """Nose offset from between the eyes divided by eye distance. 0 = front-facing."""
     k = np.asarray(kps, dtype=np.float32).reshape(5, 2)
     left_eye, right_eye, nose = k[0], k[1], k[2]
     eye_dist = abs(right_eye[0] - left_eye[0]) + 1e-6
@@ -27,9 +27,9 @@ def yaw_ratio(kps):
 
 
 def sample_weight(bbox, kps):
-    """Offline consolidation ke liye embedding ka weight (0.25..1.0).
+    """Embedding weight for offline consolidation (0.25..1.0).
 
-    Seedha + bada chehra = 1.0; profile aur chhota chehra = kam weight.
+    Frontal and large faces = 1.0; profile and small faces = lower weight.
     """
     x1, y1, x2, y2 = [float(v) for v in bbox[:4]]
     size = min(x2 - x1, y2 - y1)
@@ -40,16 +40,16 @@ def sample_weight(bbox, kps):
 
 
 def assess(bbox, kps, score, aligned_bgr, yaw_max_match=None):
-    """(match_ok, enroll_ok). Enroll ke liye match se zyada strict quality chahiye.
+    """(match_ok, enroll_ok). Enrollment requires stricter quality than matching.
 
-    yaw_max_match: video collection me relaxed (config.YAW_MAX_COLLECT); default config.YAW_MAX_MATCH.
+    yaw_max_match: relaxed during video collection (config.YAW_MAX_COLLECT); default is config.YAW_MAX_MATCH.
     """
     if yaw_max_match is None:
         yaw_max_match = config.YAW_MAX_MATCH
     x1, y1, x2, y2 = [float(v) for v in bbox[:4]]
     size = min(x2 - x1, y2 - y1)
     yaw = abs(yaw_ratio(kps))
-    # blur sirf bade chehre par meaningful hai; chhote chehre hamesha dhundhle dikhte hain
+    # Blur is meaningful only for larger faces; small faces always appear blurry
     blur = blur_score(aligned_bgr) if size >= config.BLUR_CHECK_PX else float('inf')
     match_ok = (size >= config.MATCH_MIN_PX and blur >= config.BLUR_MIN
                 and yaw <= yaw_max_match and score >= config.QUAL_MIN_SCORE)

@@ -1,7 +1,7 @@
-"""Event recorder: chehra dikhne par clip, naye person par snapshot, aur purani files ki safai.
+"""Event recorder: clip when a face appears, snapshot for a new person, and clean old files.
 
-Clip flow: chehra dikha -> record shuru (RECORD_PRE_SEC pehle ka bhi shamil).
-Chehra gaya -> RECORD_POST_SEC tak aur record. RECORD_MAX_SEC par zaroor band.
+Clip flow: face appears -> start recording (including RECORD_PRE_SEC of pre-roll).
+Face leaves -> continue recording for RECORD_POST_SEC, then stop at RECORD_MAX_SEC.
 """
 import collections
 import datetime as dt
@@ -51,7 +51,7 @@ class EventRecorder:
         self.path = os.path.join(self._day_dir(now), now.strftime("%H%M%S") + ".mp4")
         self.writer = cv2.VideoWriter(self.path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (w, h))
         self.started = time.time()
-        for f in self.pre:                 # pehle ke frames (pre-roll)
+        for f in self.pre:                 # Earlier frames (pre-roll)
             self.writer.write(f)
         self.pre.clear()
         print(f"[REC] start: {self.path}")
@@ -87,7 +87,7 @@ def free_gb(path=config.RECORD_DIR):
 
 
 def cleanup_old(root=config.RECORD_DIR, days=config.RETENTION_DAYS):
-    """RETENTION_DAYS se purani files delete, khali folders bhi."""
+    """Delete files older than RETENTION_DAYS and remove empty folders."""
     cutoff = time.time() - days * 86400
     removed = 0
     for p in _all_files(root):
@@ -103,7 +103,7 @@ def cleanup_old(root=config.RECORD_DIR, days=config.RETENTION_DAYS):
 
 
 def ensure_disk_space(root=config.RECORD_DIR, min_gb=config.MIN_FREE_GB):
-    """Disk kam ho to sabse purani file se shuru karke delete karta hai."""
+    """If disk space is low, delete the oldest files first."""
     removed = 0
     while free_gb(root) < min_gb:
         files = _all_files(root)

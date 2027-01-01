@@ -1,7 +1,7 @@
-"""EdgeFace XXS recognizer: chehre ko align karke normalized 512-dim embedding deta hai.
+"""EdgeFace XXS recognizer: aligns a face and returns a normalized 512-dim embedding.
 
-Stability ke liye same model ko original aur horizontally flipped crop par chalata hai,
-dono embeddings ka average leta hai. Koi naya model nahi.
+For stability, run the same model on the original and horizontally flipped crop,
+then average both embeddings. No additional model is used.
 """
 import os
 
@@ -22,7 +22,7 @@ ARCFACE_DST = np.array([
 
 
 def align_face(bgr_frame, kps):
-    """5 landmarks se 112x112 aligned crop."""
+    """Create a 112x112 aligned crop from 5 landmarks."""
     kps = np.asarray(kps, dtype=np.float32).reshape(5, 2)
     M, _ = cv2.estimateAffinePartial2D(kps, ARCFACE_DST)
     if M is None:
@@ -47,8 +47,8 @@ class Recognizer:
     def __init__(self, model_path=config.RECOGNITION_MODEL, threads=config.RECOG_THREADS):
         if not os.path.isfile(model_path):
             raise FileNotFoundError(
-                f"Recognition model nahi mila: {model_path}\n"
-                "models/ folder me edgeface_xxs.onnx rakhein."
+                f"Recognition model not found: {model_path}\n"
+                "Place edgeface_xxs.onnx in the models/ folder."
             )
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
@@ -63,7 +63,7 @@ class Recognizer:
         return np.asarray(out, dtype=np.float32).reshape(-1)
 
     def embed_aligned(self, aligned_bgr, tta=config.USE_FLIP_TTA):
-        """Aligned 112x112 crop se unit embedding."""
+        """Create a unit embedding from an aligned 112x112 crop."""
         e = _unit(self._forward(aligned_bgr))
         if tta:
             f = _unit(self._forward(np.ascontiguousarray(aligned_bgr[:, ::-1])))

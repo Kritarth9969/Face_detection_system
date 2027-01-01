@@ -1,13 +1,13 @@
-"""Offline ID consolidation (sirf video ke liye). Ek hi insaan ko do ID milne ki galti yahan theek hoti hai.
+"""Offline ID consolidation (video only). This corrects cases where one person receives multiple IDs.
 
-Video poora pehle se available hai, isliye pass 1 ke end par saare tracks ke embeddings ek saath
-dekh sakte hain. Rules:
-  0. Track filter: kam detection rounds ya kam detector score (haath/kursi) wale tracks person nahi.
-  1. Har track ka weighted average embedding (profile/chhote chehre kam weight).
-  2. Agglomerative merge: sabse milte-julte do clusters tab tak jodo jab tak cosine >= CLUSTER_MERGE_THRESH.
-  3. HARD RULE: jin do clusters ke tracks kisi bhi ek detection round me saath dikhe, wo kabhi nahi jude
-     (ek frame me do alag chehre = do alag log).
-  4. Har cluster ko gallery se match karo; match na ho to naya ID. Ek run me ek gallery ID do clusters ko nahi.
+The complete video is available, so at the end of pass 1 all track embeddings can be examined together.
+Rules:
+  0. Track filter: tracks with too few detection rounds or low detector scores (hands/chairs) are not persons.
+  1. Compute each track's weighted-average embedding (profile/small faces have lower weight).
+  2. Agglomerative merge: merge the most similar clusters while cosine >= CLUSTER_MERGE_THRESH.
+  3. HARD RULE: clusters whose tracks appear together in any detection round are never merged
+     (two different faces in one frame = two different people).
+  4. Match each cluster against the gallery; create a new ID if unmatched. One gallery ID cannot represent two clusters in a run.
 """
 import itertools
 
@@ -18,7 +18,7 @@ from core.identity import unit
 
 
 def _is_person_track(t, min_samples):
-    """Track ko person candidate maano? Kam samples, kam rounds ya kam score = nahi (haath, kursi, etc)."""
+    """Is this track a person candidate? Too few samples, rounds, or low score means no (hands, chairs, etc.)."""
     if len(t.samples) < min_samples or len(t.rounds) < config.CLUSTER_MIN_ROUNDS:
         return False
     return float(np.median(list(t.scores))) >= config.CLUSTER_MIN_FACE_SCORE if t.scores else False
@@ -36,7 +36,7 @@ def _build_candidates(tracks, min_samples):
             w_sum += w
         cands.append({
             "tids": [t.tid],
-            "vec": vec,                       # weighted sum (normalize karke use karte hain)
+            "vec": vec,                       # Weighted sum (normalized before use)
             "rounds": set(t.rounds),
             "samples": list(t.samples),
             "w": w_sum,
@@ -47,7 +47,7 @@ def _build_candidates(tracks, min_samples):
 
 def cluster_tracks(tracks, merge_thresh=config.CLUSTER_MERGE_THRESH,
                    min_samples=config.CLUSTER_MIN_SAMPLES):
-    """Tracks ko persons me group karta hai. Return: list of cluster dicts."""
+    """Groups tracks into persons. Returns a list of cluster dictionaries."""
     cands = _build_candidates(tracks, min_samples)
     while len(cands) > 1:
         V = np.stack([unit(c["vec"]) for c in cands])
@@ -57,7 +57,7 @@ def cluster_tracks(tracks, merge_thresh=config.CLUSTER_MERGE_THRESH,
             if S[i, j] < best_s:
                 continue
             if cands[i]["rounds"] & cands[j]["rounds"]:
-                continue                      # same frame me dono = alag log
+                continue                      # Both in the same frame = different people
             best, best_s = (i, j), S[i, j]
         if best is None:
             break
@@ -78,11 +78,11 @@ def assign_ids(clusters, registry):
     """Cluster -> gallery ID. Return: {tid: pid}."""
     tid_to_pid = {}
     used = set()
-    for c in sorted(clusters, key=lambda c: -c["w"]):   # bade (zyada weight) clusters pehle
+    for c in sorted(clusters, key=lambda c: -c["w"]):   # Larger (higher weight) clusters first
         emb = unit(c["vec"])
         pid, _ = registry.find(emb, c["size"])
         if pid is not None and pid in used:
-            pid = None                         # ek gallery ID do clusters ko nahi
+            pid = None                         # One gallery ID cannot represent two clusters
         if pid is None:
             top = sorted(c["samples"], key=lambda s: -s[1])[:config.ENROLL_SAMPLES * 2]
             pid = registry.enroll([e for e, _ in top])

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# .env ke variables load karke CCTV chalata hai.
+# Loads variables from .env and starts CCTV.
 cd "$(dirname "$0")/.."
 set -a
 # shellcheck disable=SC1091

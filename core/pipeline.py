@@ -1,4 +1,4 @@
-"""Detect -> track -> identity, ek jagah. Webcam aur video dono isi ko use karte hain."""
+"""Detect -> track -> identity in one place. Used by both webcam and video."""
 import zlib
 
 import cv2
@@ -24,9 +24,9 @@ def make_registry(threshold=config.MATCH_THRESHOLD, persist=True, reset=False):
 class FaceIDPipeline:
     """Detect -> track -> identity.
 
-    collect=True (video): tracks ke embeddings store hote hain; end me consolidate() se
-    final unique IDs milti hain. tile_grid: distant chehron ke liye tiled detection.
-    Webcam/Pi me defaults (collect=False, tile_grid=None) purana behaviour dete hain.
+    collect=True (video): track embeddings are stored; at the end, consolidate() returns
+    the final unique IDs. tile_grid enables tiled detection for distant faces.
+    Webcam/Pi defaults (collect=False, tile_grid=None) retain legacy behavior.
     """
 
     def __init__(self, detector, recognizer, registry, every=2,
@@ -40,9 +40,9 @@ class FaceIDPipeline:
         self.tile_overlap = tile_overlap
         self.frame_idx = 0
         self.results = []       # [(bbox, pid, score)]
-        self.tids = []          # results ke saath same order me track ids
-        self.seen = set()       # is run me dikhe sab unique pids (live IDs)
-        self.final_ids = {}     # consolidate() ke baad {tid: pid}
+        self.tids = []          # Track IDs in the same order as results
+        self.seen = set()       # Unique PIDs seen in this run (live IDs)
+        self.final_ids = {}     # {tid: pid} after consolidate()
         self.clusters = []
 
     def _detect(self, frame):
@@ -52,7 +52,7 @@ class FaceIDPipeline:
         return self.detector.detect(frame)
 
     def process(self, frame):
-        """Har frame pe call karein. Detection sirf har N frame par, baaki me last result."""
+        """Call on every frame. Run detection only every N frames and reuse the last result otherwise."""
         if self.frame_idx % self.every == 0:
             boxes, kpss = self._detect(frame)
             detections = [(boxes[i, :4], kpss[i], float(boxes[i, 4])) for i in range(len(boxes))]
@@ -66,7 +66,7 @@ class FaceIDPipeline:
 
     def consolidate(self, merge_thresh=config.CLUSTER_MERGE_THRESH,
                     min_samples=config.CLUSTER_MIN_SAMPLES):
-        """Video ke end par call karein: track -> final unique ID. Return {tid: pid}."""
+        """Call at the end of the video: track -> final unique ID. Returns {tid: pid}."""
         tracks = list(self.tracker.archive.values())
         self.clusters = cluster_tracks(tracks, merge_thresh, min_samples)
         self.final_ids = assign_ids(self.clusters, self.registry)
@@ -76,11 +76,11 @@ class FaceIDPipeline:
 def color_for_id(pid):
     if not pid:
         return (160, 160, 160)
-    return PALETTE[zlib.crc32(pid.encode()) % len(PALETTE)]   # stable: ID ka color nahi badlega
+    return PALETTE[zlib.crc32(pid.encode()) % len(PALETTE)]   # Stable: the ID color will not change
 
 
 def draw_results(frame, results, show_faces_count=True):
-    """Boxes + ID label + count overlay. frame ko in-place update karta hai."""
+    """Overlay boxes, ID labels, and counts. Updates the frame in place."""
     for bbox, pid, _ in results:
         x1, y1, x2, y2 = map(int, bbox[:4])
         color = color_for_id(pid)

@@ -1,6 +1,6 @@
-"""Unit tests: identity aur tracker logic. Real models ki zaroorat nahi.
+"""Unit tests: identity and tracker logic. Real models are not required.
 
-  python -m pytest tests/        # ya
+  python -m pytest tests/        # or
   python tests/test_identity.py
 """
 import json
@@ -27,7 +27,7 @@ def rand_unit(rng, dim=512):
 def tmp_db():
     fd, path = tempfile.mkstemp(suffix=".json")
     os.close(fd)
-    os.remove(path)          # file nahi chahiye, sirf path
+    os.remove(path)          # no file is needed, only the path
     return path
 
 
@@ -44,7 +44,7 @@ def test_same_person_same_id_across_runs():
 
     reg2 = PersonRegistry(db, threshold=0.4)
     a2 = unit(a + 0.05 * rng.standard_normal(512))
-    assert reg2.assign(a2) == pid1, "agli run me wahi ID milni chahiye"
+    assert reg2.assign(a2) == pid1, "the next run should receive the same ID"
     os.remove(db)
 
 
@@ -100,7 +100,7 @@ def test_gray_zone_does_not_create_new_id():
     reg = PersonRegistry(None, threshold=0.4, new_threshold=0.25, persist=False)
     base = rand_unit(rng)
     reg.enroll([base])
-    # sim ~0.32: match se neeche, naya-insaan se upar -> gray zone
+    # sim ~0.32: below match, above new-person threshold -> gray zone
     mid = unit(0.32 * base + np.sqrt(1 - 0.32 ** 2) * unit(rng.standard_normal(512)))
     pid, sim = reg.find(mid)
     assert pid is None and 0.25 < sim < 0.4
@@ -110,7 +110,7 @@ def test_gray_zone_does_not_create_new_id():
 # ---- tracker: FakeRecognizer ----------------------------------------------
 
 class FakeRecognizer:
-    """kps[0][0] se identity chunta hai: ek identity = ek orthogonal vector."""
+    """Select identity using kps[0][0]: one identity = one orthogonal vector."""
 
     def __init__(self, dim=512, n=8):
         rng = np.random.default_rng(7)
@@ -133,7 +133,7 @@ def test_id_appears_only_after_confirmation():
     reg = PersonRegistry(None, threshold=0.4, persist=False)
     tr = FaceTracker(reg, FakeRecognizer(), iou_thresh=0.3, max_missed=5)
     first = tr.update(None, [(det(100, 100, who=0)[0][:4], det(100, 100, who=0)[1])])[0][1]
-    assert first is None, "ek frame par ID tay nahi honi chahiye"
+    assert first is None, "an ID should not be determined from one frame"
 
 
 def test_tracker_keeps_id_while_face_moves():
@@ -144,11 +144,11 @@ def test_tracker_keeps_id_while_face_moves():
         b, k = det(100 + step * 3, 100 + step, who=0)
         ids.append(tr.update(None, [(b[:4], k)])[0][1])
     assert ids[3] is not None
-    assert len(set(ids[3:])) == 1, "ID badalni nahi chahiye"
+    assert len(set(ids[3:])) == 1, "the ID should not change"
 
 
 def test_id_stable_over_many_recheck_rounds():
-    """RECHECK_EVERY ke baad bhi wahi ID rahe (recognition dobara chalta hai)."""
+    """The same ID remains after RECHECK_EVERY (recognition runs again)."""
     reg = PersonRegistry(None, threshold=0.4, persist=False)
     tr = FaceTracker(reg, FakeRecognizer(), iou_thresh=0.3, max_missed=5)
     ids = []
@@ -175,7 +175,7 @@ def test_tracker_two_people_two_ids():
 
 
 def test_fast_motion_keeps_id():
-    """Frame-to-frame IoU 0.3 se kam ho (tez harkat) tab bhi wahi track/ID rahe."""
+    """Even if frame-to-frame IoU drops below 0.3 (fast motion), the track/ID remains."""
     reg = PersonRegistry(None, threshold=0.4, persist=False)
     tr = FaceTracker(reg, FakeRecognizer(), iou_thresh=0.3, max_missed=5)
     ids = []
@@ -194,10 +194,10 @@ def test_track_survives_one_missed_detection():
         b, k = det(100 + i, 100, who=2)
         pid = tr.update(None, [(b[:4], k)])[0][1]
     assert pid is not None
-    tr.update(None, [])                          # ek round me chehra nahi mila
+    tr.update(None, [])                          # no face found in one round
     b2, k2 = det(105, 100, who=2)
     assert tr.update(None, [(b2[:4], k2)])[0][1] == pid
-    assert len(reg.persons) == 1, "naya ID nahi banna chahiye tha"
+    assert len(reg.persons) == 1, "a new ID should not have been created"
 
 
 def test_track_dies_after_max_missed():

@@ -1,6 +1,6 @@
 """SCRFD face detector wrapper (InsightFace + ONNX Runtime).
 
-Output format har model ke liye same hai:
+The output format is the same for every model:
   boxes: Nx5  -> [x1, y1, x2, y2, score]
   kpss:  Nx5x2 -> 5 landmarks (x, y)
 """
@@ -17,8 +17,8 @@ class FaceDetector:
                  ctx_id=config.CTX_ID):
         if not os.path.isfile(model_path):
             raise FileNotFoundError(
-                f"Detector model nahi mila: {model_path}\n"
-                "`python download_models.py` chalayein ya .onnx file models/ me rakhein."
+                f"Detector model not found: {model_path}\n"
+                "Run `python download_models.py` or place the .onnx file in models/."
             )
         size = (int(input_size), int(input_size))
         self.model_name = os.path.basename(model_path)
@@ -26,7 +26,7 @@ class FaceDetector:
         self.det.prepare(ctx_id, input_size=size, det_thresh=det_thresh, nms_thresh=nms_thresh)
 
     def detect(self, bgr_frame):
-        """Returns (boxes Nx5, kpss Nx5x2). Koi chehra na ho to empty arrays."""
+        """Returns (boxes Nx5, kpss Nx5x2). Returns empty arrays when no face is found."""
         boxes, kpss = self.det.detect(bgr_frame, max_num=0, metric="default")
         if boxes is None or len(boxes) == 0:
             return np.zeros((0, 5), dtype=np.float32), np.zeros((0, 5, 2), dtype=np.float32)
@@ -37,7 +37,7 @@ class FaceDetector:
 
 
 def _nms(boxes, kpss, thresh):
-    """Greedy NMS. Score (boxes[:,4]) zyada wala jeetta hai."""
+    """Greedy NMS. The higher score (boxes[:,4]) wins."""
     if len(boxes) == 0:
         return boxes, kpss
     order = np.argsort(-boxes[:, 4])
@@ -58,9 +58,9 @@ def _nms(boxes, kpss, thresh):
 
 
 def detect_tiled(detector, bgr_frame, grid=(2, 2), overlap=0.2):
-    """Poora frame + overlapping tiles. Door ke chhote chehre tile me bade hokar detect hote hain.
+    """Full frame + overlapping tiles. Distant small faces appear larger in tiles and are detected.
 
-    grid=(1,1) par sirf poora frame. Tile ke boxes/kps frame ke coordinates me wapas laaye jaate hain.
+    grid=(1,1) processes only the full frame. Tile boxes/kps are converted back to frame coordinates.
     """
     cols, rows = int(grid[0]), int(grid[1])
     boxes, kpss = detector.detect(bgr_frame)

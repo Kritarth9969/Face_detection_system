@@ -1,8 +1,8 @@
-"""Model files models/ me download/check karta hai.
+"""Downloads and checks model files in models/.
 
-det_500m.onnx (webcam) InsightFace ke buffalo_s pack se automatically aata hai.
-scrfd_2.5g_bnkps.onnx (video) automatically nahi aata: InsightFace model zoo se
-manually download karke models/ me rakhein. Iske baad `python check_setup.py` chalayein.
+det_500m.onnx (webcam) is downloaded automatically from the InsightFace buffalo_s package.
+scrfd_2.5g_bnkps.onnx (video) is not downloaded automatically: obtain it from the
+InsightFace model zoo and place it in models/. Then run `python check_setup.py`.
 """
 import os
 import zipfile
@@ -43,14 +43,14 @@ def main():
     if os.path.isfile(config.VIDEO_MODEL):
         print(f"Already present: {config.VIDEO_MODEL}")
     else:
-        print("\nSCRFD-2.5G (scrfd_2.5g_bnkps.onnx) automatically nahi aata.")
-        print("InsightFace model zoo se download karke yahan rakhein:")
+        print("\nSCRFD-2.5G (scrfd_2.5g_bnkps.onnx) is not downloaded automatically.")
+        print("Download it from the InsightFace model zoo and place it here:")
         print(f"  {config.VIDEO_MODEL}")
 
     if os.path.isfile(config.RECOGNITION_MODEL):
         print(f"Already present: {config.RECOGNITION_MODEL}")
     else:
-        print("\nedgeface_xxs.onnx nahi mila. models/ me rakhein.")
+        print("\nedgeface_xxs.onnx was not found. Place it in models/.")
 
 
 if __name__ == "__main__":

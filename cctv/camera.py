@@ -1,11 +1,11 @@
-"""Camera abstraction: Pi Camera (picamera2), USB webcam, ya RTSP IP camera.
+"""Camera abstraction: Pi Camera (picamera2), USB webcam, or RTSP IP camera.
 
-Source (config.CAMERA_SOURCE ya --camera):
+Source (config.CAMERA_SOURCE or --camera):
   "picam"                         Pi Camera Module (picamera2)
   "0", "1", ...                   USB webcam index
   "rtsp://user:pass@ip:554/..."   IP camera
 
-read_or_reconnect() frame deta hai, aur disconnect hone par khud dobara connect karta hai.
+read_or_reconnect() returns a frame and reconnects automatically after a disconnect.
 """
 import time
 
@@ -31,7 +31,7 @@ class Camera:
     def _open(self):
         self.release()
         if self.source == "picam":
-            from picamera2 import Picamera2       # sirf Pi par zaroori
+            from picamera2 import Picamera2       # Required only on Pi
             self.picam = Picamera2()
             cfg = self.picam.create_video_configuration(
                 main={"size": (self.width, self.height), "format": "RGB888"})
@@ -43,7 +43,7 @@ class Camera:
 
         if isinstance(self.source, str) and self.source.startswith("rtsp://"):
             self.cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
-            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)   # purana frame buffer me jama na ho (lag kam)
+            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)   # avoid buffering old frames (reduce lag)
         else:
             self.cap = cv2.VideoCapture(self.source)
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
@@ -52,13 +52,13 @@ class Camera:
 
         if not self.cap.isOpened():
             self.cap = None
-            raise RuntimeError(f"Camera nahi khula: {self.source}")
+            raise RuntimeError(f"Could not open camera: {self.source}")
         print(f"Camera: {self.source}")
 
     def read(self):
         try:
             if self.picam is not None:
-                # picamera2 ka RGB888 array memory me BGR layout me hota hai, OpenCV ke liye ready
+                # picamera2 RGB888 array is in BGR layout in memory and is ready for OpenCV
                 return True, self.picam.capture_array("main")
             if self.cap is not None:
                 return self.cap.read()
@@ -70,7 +70,7 @@ class Camera:
         ok, frame = self.read()
         if ok and frame is not None:
             return frame
-        print(f"Camera frame nahi aaya, {config.CAMERA_RECONNECT_SEC}s baad reconnect...")
+        print(f"No camera frame received; reconnecting after {config.CAMERA_RECONNECT_SEC}s...")
         time.sleep(config.CAMERA_RECONNECT_SEC)
         try:
             self._open()
